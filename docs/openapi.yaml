@@ -1,0 +1,678 @@
+openapi: 3.0.3
+
+info:
+  title: Bank Card Management API
+  version: 1.0.0
+  description: |
+    REST API для управления банковскими картами, пользователями и переводами.
+    
+    **Роли:**
+    - ADMIN: полный доступ
+    - USER: доступ только к своим данным
+servers:
+  - url: http://localhost:8080
+    description: Dev server
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CardCreateRequest:
+      type: object
+      required: [cardNumber, cardHolder, expirationDate, initialBalance, userId]
+      properties:
+        cardNumber:
+          type: string
+          example: '1234567812345678'
+        cardHolder:
+          type: string
+          example: 'Иван Иванов'
+        expirationDate:
+          type: string
+          format: date
+          example: '2027-12-31'
+        initialBalance:
+          type: number
+          format: double
+          example: 1000.00
+        userId:
+          type: string
+          format: uuid
+    CardResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        maskedCardNumber:
+          type: string
+          example: '**** **** **** 1234'
+        cardHolder:
+          type: string
+        expirationDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [ACTIVE, BLOCKED, EXPIRED]
+        balance:
+          type: number
+          format: double
+        userId:
+          type: string
+          format: uuid
+        userEmail:
+          type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    JwtResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        type:
+          type: string
+          example: Bearer
+        email:
+          type: string
+        role:
+          type: string
+    TransferRequest:
+      type: object
+      required: [fromCardId, toCardId, amount]
+      properties:
+        fromCardId:
+          type: string
+          format: uuid
+          example: '123e4567-e89b-12d3-a456-426614174000'
+        toCardId:
+          type: string
+          format: uuid
+          example: '987e6543-e21b-12d3-a456-426614174000'
+        amount:
+          type: number
+          format: double
+          example: 500.00
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromCardId:
+          type: string
+          format: uuid
+        toCardId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+    UserCreateRequest:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          example: 'user@example.com'
+        password:
+          type: string
+          example: 'securePassword123'
+        role:
+          type: string
+          enum: [ADMIN, USER]
+    UserUpdateRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          example: 'newuser@example.com'
+        role:
+          type: string
+          enum: [ADMIN, USER]
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          type: string
+          enum: [ADMIN, USER]
+        enabled:
+          type: boolean
+    PasswordUpdateRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      summary: Аутентификация пользователя (JWT)
+      tags: [Аутентификация]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успешная аутентификация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwtResponse'
+        '401':
+          description: Неверные учетные данные
+  /cards:
+    post:
+      summary: Создать карту (ADMIN)
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardCreateRequest'
+      responses:
+        '200':
+          description: Карта создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+        '400':
+          description: Ошибка валидации
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+    get:
+      summary: Получить все карты (ADMIN)
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Список карт
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CardResponse'
+                  totalElements:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  number:
+                    type: integer
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+  /cards/user/{userId}:
+    get:
+      summary: Получить карты пользователя (ADMIN)
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            default: createdAt
+        - in: query
+          name: direction
+          schema:
+            type: string
+            default: desc
+      responses:
+        '200':
+          description: Список карт пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CardResponse'
+                  totalElements:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  number:
+                    type: integer
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+  /cards/{cardId}:
+    get:
+      summary: Получить карту по ID
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: cardId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Карта
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Не найдено
+    delete:
+      summary: Удалить карту (ADMIN)
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: cardId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Карта удалена
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Не найдено
+  /cards/{cardId}/block:
+    patch:
+      summary: Заблокировать карту
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: cardId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Карта заблокирована
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Не найдено
+  /cards/{cardId}/activate:
+    patch:
+      summary: Активировать карту
+      tags: [Карты]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: cardId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Карта активирована
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Не найдено
+  /transactions/transfer:
+    post:
+      summary: Перевод между своими картами (USER)
+      tags: [Транзакции]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '200':
+          description: Перевод выполнен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          description: Ошибка валидации
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Карта не найдена
+  /transactions/user/{userId}:
+    get:
+      summary: Получить транзакции пользователя (USER)
+      tags: [Транзакции]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            default: createdAt
+        - in: query
+          name: direction
+          schema:
+            type: string
+            default: desc
+      responses:
+        '200':
+          description: Список транзакций пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransactionResponse'
+                  totalElements:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  number:
+                    type: integer
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден
+  /users:
+    get:
+      summary: Получить всех пользователей (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+    post:
+      summary: Создать пользователя (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '200':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Ошибка валидации
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+  /users/{userId}:
+    get:
+      summary: Получить пользователя по ID (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Пользователь
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден
+    put:
+      summary: Обновить пользователя (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Пользователь обновлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Ошибка валидации
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден
+    delete:
+      summary: Удалить пользователя (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Пользователь удален
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден
+  /users/{userId}/status:
+    patch:
+      summary: Обновить статус пользователя (ADMIN)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: enabled
+          required: true
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Статус пользователя обновлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден
+  /users/{userId}/password:
+    patch:
+      summary: Обновить пароль пользователя (USER)
+      tags: [Пользователи]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordUpdateRequest'
+      responses:
+        '204':
+          description: Пароль обновлен
+        '400':
+          description: Неверный текущий пароль или ошибка валидации
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет прав
+        '404':
+          description: Пользователь не найден

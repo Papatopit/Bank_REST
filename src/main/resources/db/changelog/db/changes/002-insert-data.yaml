@@ -1,0 +1,58 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2
+      author: kolokolnin
+      changes:
+        - sql:
+            sql: "INSERT INTO users (id, email, password, first_name, last_name, role, enabled, created_at, updated_at) VALUES (
+                  '550e8400-e29b-41d4-a716-446655440000',
+                  'admin@bank.com',
+                  '$2a$10$E9x7DZq.7kfQmZ5Q5z5Z5O5z5Z5O5z5Z5O5z5Z5O5z5Z5O5z5Z5O',
+                  'Admin',
+                  'User',
+                  'ADMIN',
+                  true,
+                  CURRENT_TIMESTAMP,
+                  CURRENT_TIMESTAMP
+                )"
+
+        - sql:
+            sql: "INSERT INTO users (id, email, password, first_name, last_name, role, enabled, created_at, updated_at) VALUES (
+                  '550e8400-e29b-41d4-a716-446655440001',
+                  'user@bank.com',
+                  '$2a$10$E9x7DZq.7kfQmZ5Q5z5Z5O5z5Z5O5z5Z5O5z5Z5O5z5Z5O5z5Z5O',
+                  'Regular',
+                  'User',
+                  'USER',
+                  true,
+                  CURRENT_TIMESTAMP,
+                  CURRENT_TIMESTAMP
+                )"
+
+        - sql:
+            sql: "INSERT INTO cards (id, card_number, encrypted_card_number, card_holder, expiration_date, status, balance, user_id, created_at, updated_at) VALUES (
+                  gen_random_uuid(),
+                  '1234567890123456',
+                  'encrypted_card_1',
+                  'Admin User',
+                  CURRENT_DATE + INTERVAL '2 years',
+                  'ACTIVE',
+                  10000.00,
+                  '550e8400-e29b-41d4-a716-446655440000',
+                  CURRENT_TIMESTAMP,
+                  CURRENT_TIMESTAMP
+                )"
+
+        - sql:
+            sql: "INSERT INTO cards (id, card_number, encrypted_card_number, card_holder, expiration_date, status, balance, user_id, created_at, updated_at) VALUES (
+                  gen_random_uuid(),
+                  '9876543210987654',
+                  'encrypted_card_2',
+                  'Regular User',
+                  CURRENT_DATE + INTERVAL '2 years',
+                  'ACTIVE',
+                  5000.00,
+                  '550e8400-e29b-41d4-a716-446655440001',
+                  CURRENT_TIMESTAMP,
+                  CURRENT_TIMESTAMP
+                )"

@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: bank-card-management-app
+
+  datasource:
+    url: jdbc:postgresql://localhost:54444/bank_db
+    username: user
+    password: 123
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  liquibase:
+    change-log: classpath:/db/changelog/db/db.changelog-master.yaml
+    enabled: true
+
+  messages:
+    basename: messages
+    encoding: UTF-8
+
+jwt:
+  secret: u5bG3qF9xN2rS7vYpK3mQ8wZ1cV6tB4nH9jK2mP7sD3fL8qR5yT1uE6aI0oC4xZ
+  expiration: 86400000 # 24 hours
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+logging:
+  level:
+    com.example: DEBUG
+    org.springframework.security: DEBUG
+
